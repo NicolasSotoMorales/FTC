@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ForzeTrainingCenter | Reserva de Turnos y Administración</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Oswald -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Oswald', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#dc2626',      // Rojo vibrante principal (Red-600)
+                        brandDark: '#b91c1c',  // Rojo intenso hover (Red-700)
+                        brandLight: '#fef2f2', // Fondo rojo muy suave (Red-50)
+                        libre: '#1e293b',      // Pizarra oscuro para Horario Libre sin entrenador
+                        colacion: '#d97706',   // Ámbar para Colación
+                        surface: '#ffffff',    // Blanco puro
+                        canvas: '#f8fafc',     // Gris blanco muy limpio
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-canvas text-slate-900 font-sans antialiased selection:bg-brand selection:text-white min-h-screen flex flex-col">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Encabezado Rojo y Blanco -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- Identidad ForzeTrainingCenter -->
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-brand flex items-center justify-center text-white shadow-md shadow-red-600/25 shrink-0">
+                        <i data-lucide="dumbbell" class="w-6 h-6 stroke-[2.5]"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-slate-900 leading-none">
+                            FORZE<span class="text-brand">TRAINING</span>CENTER
+                        </h1>
+                        <p class="text-xs text-slate-500 font-medium mt-1 flex items-center gap-2">
+                            <span>Sistema de Reserva de Turnos</span>
+                            <span class="text-slate-300">•</span>
+                            <span class="text-brand font-semibold">Domingo Cerrado</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Controles Superiores: Selector Vista Cliente / Admin + Mis Reservas -->
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+                    <!-- Interruptor Segmentado de Vista -->
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+                        <button id="nav-client-btn" onclick="switchToClientView()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-white text-brand shadow-sm">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                            <span>Reservas</span>
+                        </button>
+                        <button id="nav-admin-btn" onclick="handleAdminNavClick()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-600 hover:text-slate-900">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                            <span>Administrador</span>
+                        </button>
+                    </div>
+
+                    <!-- Botón Mis Reservas (Visible en Vista Cliente) -->
+                    <button id="my-bookings-header-btn" onclick="openMyBookingsModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brandDark text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm shadow-red-600/20">
+                        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                        <span>Mis Reservas</span>
+                        <span id="booking-badge" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 text-[11px] font-extrabold text-brand bg-white rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Leyenda Rápida de Modalidades (Solo en Vista Cliente) -->
+            <div id="client-legend-bar" class="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 pt-3 border-t border-slate-100 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-brand"></span>
+                    <span class="text-slate-700 font-medium">Con Entrenador (09:00 - 17:00)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>
+                    <span class="text-slate-700 font-medium">Horario Libre · Sin Entrenador (Lun-Vie 17:00 - 20:00)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <span class="text-slate-700 font-medium">Colación / No disponible (12:00 - 13:00)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-300 border border-brand"></span>
+                    <span class="text-slate-500 font-medium">Sábados atención hasta 16:00 hrs</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: CLIENTE (CALENDARIO DE RESERVAS)                             -->
+    <!-- ===================================================================== -->
+    <main id="client-view" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        
+        <!-- Selector de Días (Lunes a Sábado) -->
+        <section aria-label="Selector de día" class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-extrabold uppercase tracking-widest text-slate-500">1. Selecciona el día de entrenamiento</h2>
+                <span class="text-xs text-slate-500 font-semibold bg-white px-2.5 py-1 rounded-lg border border-slate-200">Bloques de 1 hora</span>
+            </div>
+            <div id="day-tabs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <!-- Generado dinámicamente por JS -->
+            </div>
+        </section>
+
+        <!-- Barra de Resumen del Día Seleccionado -->
+        <div class="bg-white border border-slate-200 rounded-2xl px-5 py-3.5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-red-50 text-brand flex items-center justify-center shrink-0">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                </div>
+                <span class="text-sm text-slate-700">
+                    Agenda del <strong id="current-day-title" class="text-slate-900 uppercase">Lunes</strong>: 
+                    <span id="current-day-hours" class="text-brand font-bold ml-1">09:00 a 20:00 hrs</span>
+                </span>
+            </div>
+            <div id="day-summary-stats" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
+                <!-- Estadística de bloques disponibles -->
+            </div>
+        </div>
+
+        <!-- Grilla de Bloques Horarios (1 Hora cada uno) -->
+        <section aria-label="Horarios disponibles">
+            <div id="slots-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Tarjetas de bloques horarios generadas dinámicamente -->
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: PANEL DE ADMINISTRADOR                                       -->
+    <!-- ===================================================================== -->
+    <section id="admin-view" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        
+        <!-- Cabecera del Panel Administrador -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 mb-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-brand flex items-center justify-center shrink-0">
+                    <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-display text-2xl font-bold uppercase text-slate-900 tracking-wide">Panel de Administración</h2>
+                        <span class="px-2.5 py-0.5 rounded-full bg-brand text-white text-[10px] font-extrabold uppercase tracking-wider">Acceso Activo</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Control de asistencia, cupos por horario y gestión manual de reservas.</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button onclick="openAdminAddModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand hover:bg-brandDark text-white text-xs font-bold uppercase tracking-wider shadow-sm shadow-red-600/20 transition-all cursor-pointer">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span>Agendar Alumno</span>
+                </button>
+                <button onclick="logoutAdmin()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>Bloquear Admin</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tarjetas KPI Resumen -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Reservas</span>
+                    <div class="w-8 h-8 rounded-lg bg-red-50 text-brand flex items-center justify-center">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <p id="kpi-total-bookings" class="font-display text-3xl font-bold text-slate-900">0</p>
+                <p class="text-[11px] text-slate-500 mt-1">Turnos activos en la semana</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Con Entrenador</span>
+                    <div class="w-8 h-8 rounded-lg bg-red-50 text-brand flex items-center justify-center">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <p id="kpi-coach-bookings" class="font-display text-3xl font-bold text-brand">0</p>
+                <p class="text-[11px] text-slate-500 mt-1">Bloques 09:00 - 17:00 hrs</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Horario Libre</span>
+                    <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center">
+                        <i data-lucide="unlock" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <p id="kpi-libre-bookings" class="font-display text-3xl font-bold text-slate-800">0</p>
+                <p class="text-[11px] text-slate-500 mt-1">Lun-Vie 17:00 - 20:00 hrs</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ocupación Global</span>
+                    <div class="w-8 h-8 rounded-lg bg-red-50 text-brand flex items-center justify-center">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <p id="kpi-occupancy-rate" class="font-display text-3xl font-bold text-slate-900">0%</p>
+                <p id="kpi-occupancy-detail" class="text-[11px] text-slate-500 mt-1">0 de 0 cupos semanales</p>
+            </div>
+        </div>
+
+        <!-- Barra de Filtros y Búsqueda del Administrador -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <!-- Buscador por Nombre o RUT -->
+                <div class="lg:col-span-2">
+                    <label for="admin-search" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Buscar Alumno o RUT/Teléfono</label>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="admin-search" oninput="renderAdminDashboard()" placeholder="Ej. Camila, Pérez, 18.234..."
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-brand focus:bg-white transition-colors">
+                    </div>
+                </div>
+
+                <!-- Filtro por Día -->
+                <div>
+                    <label for="admin-filter-day" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Filtrar por Día</label>
+                    <select id="admin-filter-day" onchange="renderAdminDashboard()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium focus:outline-none focus:border-brand focus:bg-white transition-colors cursor-pointer">
+                        <option value="ALL">Todos los días (Lun - Sáb)</option>
+                        <option value="Lunes">Lunes</option>
+                        <option value="Martes">Martes</option>
+                        <option value="Miércoles">Miércoles</option>
+                        <option value="Jueves">Jueves</option>
+                        <option value="Viernes">Viernes</option>
+                        <option value="Sábado">Sábado (hasta 16:00)</option>
+                    </select>
+                </div>
+
+                <!-- Filtro por Modalidad -->
+                <div>
+                    <label for="admin-filter-type" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Modalidad</label>
+                    <select id="admin-filter-type" onchange="renderAdminDashboard()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium focus:outline-none focus:border-brand focus:bg-white transition-colors cursor-pointer">
+                        <option value="ALL">Todas las modalidades</option>
+                        <option value="coach">Con Entrenador (09:00-17:00)</option>
+                        <option value="libre">Horario Libre (17:00-20:00)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de Reservas Registradas -->
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                    <h3 class="font-display text-lg font-bold uppercase text-slate-900">Listado de Reservas</h3>
+                    <span id="admin-filtered-count" class="px-2.5 py-0.5 rounded-full bg-red-100 text-brand text-xs font-extrabold">0</span>
+                </div>
+                <button onclick="resetDemoData()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand transition-colors cursor-pointer self-start sm:self-auto">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Restaurar datos de ejemplo</span>
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-5">Código</th>
+                            <th class="py-3.5 px-4">Día y Bloque</th>
+                            <th class="py-3.5 px-4">Modalidad</th>
+                            <th class="py-3.5 px-4">Alumno / Socio</th>
+                            <th class="py-3.5 px-4">RUT / Contacto</th>
+                            <th class="py-3.5 px-5 text-right">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-bookings-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Filas generadas dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: CONFIRMAR RESERVA (CLIENTE)                                  -->
+    <!-- ===================================================================== -->
+    <div id="booking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-brand text-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                        <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-xl font-bold uppercase tracking-wide">Reservar Bloque</h3>
+                        <p class="text-xs text-red-100">ForzeTrainingCenter</p>
+                    </div>
+                </div>
+                <button onclick="closeBookingModal()" class="p-2 rounded-xl text-red-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="modal-slot-info" class="px-6 py-4 bg-red-50/70 border-b border-red-100">
+                <!-- Detalle dinámico -->
+            </div>
+
+            <form id="booking-form" onsubmit="confirmBooking(event)" class="p-6 space-y-4">
+                <input type="hidden" id="modal-slot-id">
+
+                <div>
+                    <label for="member-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Nombre y Apellido *
+                    </label>
+                    <input type="text" id="member-name" required placeholder="Ej. Sebastián Morales"
+                           class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-brand focus:bg-white transition-colors">
+                </div>
+
+                <div>
+                    <label for="member-id" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        RUT o Teléfono <span class="text-slate-400 font-normal lowercase">(recomendado)</span>
+                    </label>
+                    <input type="text" id="member-id" placeholder="Ej. 19.456.789-0 o +56 9 8765 4321"
+                           class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-brand focus:bg-white transition-colors">
+                </div>
+
+                <div class="pt-2 flex items-center gap-3">
+                    <button type="button" onclick="closeBookingModal()" class="w-1/3 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="w-2/3 py-3 px-4 rounded-xl bg-brand hover:bg-brandDark text-white font-extrabold text-sm uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer">
+                        Confirmar Hora
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: MIS RESERVAS (CLIENTE)                                       -->
+    <!-- ===================================================================== -->
+    <div id="my-bookings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-brand text-white shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                        <i data-lucide="ticket" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-xl font-bold uppercase tracking-wide">Mis Reservas</h3>
+                        <p class="text-xs text-red-100">Turnos agendados en este dispositivo</p>
+                    </div>
+                </div>
+                <button onclick="closeMyBookingsModal()" class="p-2 rounded-xl text-red-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="my-bookings-container" class="p-6 overflow-y-auto space-y-3 flex-1 bg-slate-50/50">
+                <!-- Lista dinámica -->
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-200 bg-white shrink-0 flex justify-end">
+                <button onclick="closeMyBookingsModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition-colors cursor-pointer">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: ACCESO ADMINISTRADOR (PIN RÁPIDO)                            -->
+    <!-- ===================================================================== -->
+    <div id="admin-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="px-6 py-5 bg-brand text-white text-center relative">
+                <button onclick="closeAdminLoginModal()" class="absolute top-4 right-4 p-1.5 rounded-xl text-red-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center mx-auto mb-2.5">
+                    <i data-lucide="lock" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-display text-2xl font-bold uppercase tracking-wide">Acceso Administrador</h3>
+                <p class="text-xs text-red-100 mt-0.5">ForzeTrainingCenter</p>
+            </div>
+
+            <form onsubmit="verifyAdminPin(event)" class="p-6 space-y-4">
+                <div>
+                    <label for="admin-pin-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 text-center">
+                        Ingresa el PIN de Administración
+                    </label>
+                    <input type="password" id="admin-pin-input" maxlength="6" required placeholder="••••"
+                           class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-xl font-extrabold tracking-[0.4em] text-slate-900 focus:outline-none focus:border-brand focus:bg-white transition-colors">
+                    <p class="text-[11px] text-center text-slate-500 mt-2">
+                        PIN de prueba: <span class="font-bold text-brand bg-red-50 px-2 py-0.5 rounded">1234</span>
+                    </p>
+                </div>
+
+                <div class="flex flex-col gap-2 pt-1">
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand hover:bg-brandDark text-white font-extrabold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer">
+                        Ingresar al Panel
+                    </button>
+                    <button type="button" onclick="quickDemoAdminLogin()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer">
+                        Acceso Directo (Demo 1-Clic)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: AGENDAR ALUMNO MANUALMENTE (ADMINISTRADOR)                   -->
+    <!-- ===================================================================== -->
+    <div id="admin-add-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-brand text-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                        <i data-lucide="user-plus" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-xl font-bold uppercase tracking-wide">Agendar Reserva Manual</h3>
+                        <p class="text-xs text-red-100">Registro directo por recepción / coach</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminAddModal()" class="p-2 rounded-xl text-red-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmAdminAddBooking(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="admin-add-day" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Día *</label>
+                        <select id="admin-add-day" onchange="populateAdminTimeSlots()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:outline-none focus:border-brand">
+                            <option value="Lunes">Lunes</option>
+                            <option value="Martes">Martes</option>
+                            <option value="Miércoles">Miércoles</option>
+                            <option value="Jueves">Jueves</option>
+                            <option value="Viernes">Viernes</option>
+                            <option value="Sábado">Sábado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="admin-add-slot" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Bloque Horario *</label>
+                        <select id="admin-add-slot" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-medium focus:outline-none focus:border-brand">
+                            <!-- Llenado dinámicamente -->
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="admin-add-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Nombre y Apellido del Alumno *</label>
+                    <input type="text" id="admin-add-name" required placeholder="Ej. Valentina Rojas"
+                           class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-brand focus:bg-white">
+                </div>
+
+                <div>
+                    <label for="admin-add-id" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">RUT o Teléfono</label>
+                    <input type="text" id="admin-add-id" placeholder="Ej. 20.111.222-3"
+                           class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-brand focus:bg-white">
+                </div>
+
+                <div class="pt-2 flex items-center gap-3">
+                    <button type="button" onclick="closeAdminAddModal()" class="w-1/3 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="w-2/3 py-3 px-4 rounded-xl bg-brand hover:bg-brandDark text-white font-extrabold text-sm uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer">
+                        Guardar Reserva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURACIÓN DE DÍAS Y BLOQUES HORARIOS ---
+        const DAYS_CONFIG = [
+            { id: 'Lunes', short: 'LUN', scheduleText: '09:00 - 20:00', isSaturday: false },
+            { id: 'Martes', short: 'MAR', scheduleText: '09:00 - 20:00', isSaturday: false },
+            { id: 'Miércoles', short: 'MIÉ', scheduleText: '09:00 - 20:00', isSaturday: false },
+            { id: 'Jueves', short: 'JUE', scheduleText: '09:00 - 20:00', isSaturday: false },
+            { id: 'Viernes', short: 'VIE', scheduleText: '09:00 - 20:00', isSaturday: false },
+            { id: 'Sábado', short: 'SÁB', scheduleText: '09:00 - 16:00', isSaturday: true }
+        ];
+
+        const TIME_BLOCKS_TEMPLATE = [
+            { start: '09:00', end: '10:00', type: 'coach', capacity: 12 },
+            { start: '10:00', end: '11:00', type: 'coach', capacity: 12 },
+            { start: '11:00', end: '12:00', type: 'coach', capacity: 12 },
+            { start: '12:00', end: '13:00', type: 'colacion', capacity: 0 }, // Bloqueado por colación
+            { start: '13:00', end: '14:00', type: 'coach', capacity: 12 },
+            { start: '14:00', end: '15:00', type: 'coach', capacity: 12 },
+            { start: '15:00', end: '16:00', type: 'coach', capacity: 12 }, // Último bloque del Sábado
+            { start: '16:00', end: '17:00', type: 'coach', capacity: 12, weekdaysOnly: true },
+            { start: '17:00', end: '18:00', type: 'libre', capacity: 15, weekdaysOnly: true },
+            { start: '18:00', end: '19:00', type: 'libre', capacity: 15, weekdaysOnly: true },
+            { start: '19:00', end: '20:00', type: 'libre', capacity: 15, weekdaysOnly: true }
+        ];
+
+        // Reservas de ejemplo iniciales para que el Panel de Administrador tenga datos reales al abrirse
+        const INITIAL_SAMPLE_BOOKINGS = [
+            { code: 'FTC-1042', slotId: 'Lunes-09:00', day: 'Lunes', timeRange: '09:00 - 10:00', type: 'coach', memberName: 'Camila Valdés', memberId: '18.942.110-4', isOwn: false },
+            { code: 'FTC-1089', slotId: 'Lunes-18:00', day: 'Lunes', timeRange: '18:00 - 19:00', type: 'libre', memberName: 'Matías Contreras', memberId: '+56 9 7412 8890', isOwn: false },
+            { code: 'FTC-1124', slotId: 'Martes-10:00', day: 'Martes', timeRange: '10:00 - 11:00', type: 'coach', memberName: 'Javiera Muñoz', memberId: '19.301.445-2', isOwn: false },
+            { code: 'FTC-1198', slotId: 'Miércoles-17:00', day: 'Miércoles', timeRange: '17:00 - 18:00', type: 'libre', memberName: 'Diego Arancibia', memberId: '17.654.321-K', isOwn: false },
+            { code: 'FTC-1240', slotId: 'Jueves-15:00', day: 'Jueves', timeRange: '15:00 - 16:00', type: 'coach', memberName: 'Sofía Pizarro', memberId: '+56 9 6543 2109', isOwn: false },
+            { code: 'FTC-1315', slotId: 'Sábado-11:00', day: 'Sábado', timeRange: '11:00 - 12:00', type: 'coach', memberName: 'Ignacio Tapia', memberId: '20.412.889-1', isOwn: false }
+        ];
+
+        let selectedDay = 'Lunes';
+        let slotsData = [];
+        let allBookings = [];
+        let isAdminAuthenticated = false;
+        const ADMIN_PIN = '1234';
+
+        // --- 2. INICIALIZACIÓN Y SINCRONIZACIÓN DE CUPOS ---
+        function buildBaseSlots() {
+            const slots = [];
+            DAYS_CONFIG.forEach(dayObj => {
+                TIME_BLOCKS_TEMPLATE.forEach(block => {
+                    if (dayObj.isSaturday && block.weekdaysOnly) return;
+                    slots.push({
+                        id: `${dayObj.id}-${block.start}`,
+                        day: dayObj.id,
+                        timeRange: `${block.start} - ${block.end}`,
+                        start: block.start,
+                        end: block.end,
+                        type: block.type,
+                        capacity: block.capacity,
+                        booked: 0
+                    });
+                });
+            });
+            return slots;
+        }
+
+        function syncSlotCountsFromBookings() {
+            slotsData.forEach(slot => {
+                if (slot.type === 'colacion') {
+                    slot.booked = 0;
+                } else {
+                    slot.booked = allBookings.filter(b => b.slotId === slot.id).length;
+                }
+            });
+        }
+
+        function initApp() {
+            const savedBookings = localStorage.getItem('forze_all_bookings_v2');
+            slotsData = buildBaseSlots();
+
+            if (savedBookings) {
+                allBookings = JSON.parse(savedBookings);
+            } else {
+                allBookings = [...INITIAL_SAMPLE_BOOKINGS];
+                persistData();
+            }
+
+            syncSlotCountsFromBookings();
+            renderDayTabs();
+            renderSlots();
+            updateClientBadge();
+            lucide.createIcons();
+        }
+
+        function persistData() {
+            localStorage.setItem('forze_all_bookings_v2', JSON.stringify(allBookings));
+        }
+
+        function resetDemoData() {
+            allBookings = [...INITIAL_SAMPLE_BOOKINGS];
+            persistData();
+            syncSlotCountsFromBookings();
+            renderSlots();
+            updateClientBadge();
+            renderAdminDashboard();
+            showToast('Se restauraron las reservas de ejemplo.', 'info');
+        }
+
+        // --- 3. NAVEGACIÓN ENTRE VISTA CLIENTE Y VISTA ADMINISTRADOR ---
+        function switchToClientView() {
+            document.getElementById('client-view').classList.remove('hidden');
+            document.getElementById('admin-view').classList.add('hidden');
+            document.getElementById('client-legend-bar').classList.remove('hidden');
+            document.getElementById('my-bookings-header-btn').classList.remove('hidden');
+
+            const clientBtn = document.getElementById('nav-client-btn');
+            const adminBtn = document.getElementById('nav-admin-btn');
+
+            clientBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-white text-brand shadow-sm';
+            adminBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+
+            renderSlots();
+        }
+
+        function handleAdminNavClick() {
+            if (isAdminAuthenticated) {
+                activateAdminView();
+            } else {
+                openAdminLoginModal();
+            }
+        }
+
+        function activateAdminView() {
+            document.getElementById('client-view').classList.add('hidden');
+            document.getElementById('admin-view').classList.remove('hidden');
+            document.getElementById('client-legend-bar').classList.add('hidden');
+            document.getElementById('my-bookings-header-btn').classList.add('hidden');
+
+            const clientBtn = document.getElementById('nav-client-btn');
+            const adminBtn = document.getElementById('nav-admin-btn');
+
+            adminBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-brand text-white shadow-sm';
+            clientBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+
+            renderAdminDashboard();
+        }
+
+        function openAdminLoginModal() {
+            const modal = document.getElementById('admin-login-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 50);
+        }
+
+        function closeAdminLoginModal() {
+            const modal = document.getElementById('admin-login-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('admin-pin-input').value = '';
+        }
+
+        function verifyAdminPin(event) {
+            event.preventDefault();
+            const entered = document.getElementById('admin-pin-input').value.trim();
+            if (entered === ADMIN_PIN) {
+                isAdminAuthenticated = true;
+                closeAdminLoginModal();
+                activateAdminView();
+                showToast('Bienvenido al Panel de Administración.', 'success');
+            } else {
+                showToast('PIN incorrecto. Usa 1234 para ingresar.', 'error');
+            }
+        }
+
+        function quickDemoAdminLogin() {
+            isAdminAuthenticated = true;
+            closeAdminLoginModal();
+            activateAdminView();
+            showToast('Modo Administrador activado.', 'success');
+        }
+
+        function logoutAdmin() {
+            isAdminAuthenticated = false;
+            switchToClientView();
+            showToast('Sesión de administrador cerrada.', 'info');
+        }
+
+        // --- 4. VISTA CLIENTE: PESTAÑAS Y BLOQUES HORARIOS ---
+        function renderDayTabs() {
+            const container = document.getElementById('day-tabs');
+            container.innerHTML = DAYS_CONFIG.map(day => {
+                const isActive = day.id === selectedDay;
+                return `
+                    <button onclick="selectDay('${day.id}')"
+                        class="flex flex-col items-start sm:items-center justify-center p-3.5 rounded-2xl border text-left sm:text-center transition-all cursor-pointer ${
+                            isActive
+                            ? 'bg-brand text-white border-brand shadow-md shadow-red-600/20 scale-[1.01]'
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-red-300 hover:bg-red-50/40'
+                        }">
+                        <div class="flex items-center justify-between w-full sm:justify-center gap-1.5">
+                            <span class="font-display text-xl font-bold uppercase tracking-wide">${day.id}</span>
+                            ${day.isSaturday ? `<span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded ${isActive ? 'bg-white/20 text-white' : 'bg-red-100 text-brand'}">Hasta 16h</span>` : ''}
+                        </div>
+                        <span class="text-xs mt-1 font-medium ${isActive ? 'text-red-100 font-semibold' : 'text-slate-500'}">
+                            ${day.scheduleText} hrs
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectDay(dayId) {
+            selectedDay = dayId;
+            renderDayTabs();
+            renderSlots();
+        }
+
+        function renderSlots() {
+            const dayInfo = DAYS_CONFIG.find(d => d.id === selectedDay);
+            const daySlots = slotsData.filter(s => s.day === selectedDay);
+
+            document.getElementById('current-day-title').textContent = selectedDay;
+            document.getElementById('current-day-hours').textContent = dayInfo.isSaturday 
+                ? '09:00 a 16:00 hrs (Cierre anticipado)' 
+                : '09:00 a 20:00 hrs';
+
+            const reservableSlots = daySlots.filter(s => s.type !== 'colacion');
+            const availableSlotsCount = reservableSlots.filter(s => s.booked < s.capacity).length;
+            document.getElementById('day-summary-stats').textContent = 
+                `${availableSlotsCount} de ${reservableSlots.length} bloques con cupos disponibles`;
+
+            const grid = document.getElementById('slots-grid');
+
+            let html = daySlots.map(slot => {
+                // CASO A: BLOQUE DE COLACIÓN (12:00 - 13:00)
+                if (slot.type === 'colacion') {
+                    return `
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                            <div class="absolute top-0 right-0 px-3 py-1 bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wider rounded-bl-xl border-b border-l border-amber-200">
+                                Bloqueado
+                            </div>
+                            <div>
+                                <div class="inline-flex items-center gap-2 text-amber-700 font-display text-2xl font-bold tracking-wide mb-2">
+                                    <i data-lucide="utensils" class="w-5 h-5"></i>
+                                    <span>${slot.timeRange}</span>
+                                </div>
+                                <h3 class="text-base font-bold text-slate-900">Hora de Colación</h3>
+                                <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                    Receso de almuerzo del equipo. No se permiten reservas durante este bloque horario.
+                                </p>
+                            </div>
+                            <div class="mt-5 pt-3 border-t border-amber-200/70">
+                                <button disabled class="w-full py-2.5 px-4 rounded-xl bg-amber-100/80 border border-amber-300 text-amber-800 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-not-allowed">
+                                    <i data-lucide="ban" class="w-4 h-4"></i>
+                                    No Disponible · Colación
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // CASO B: BLOQUES RESERVABLES ('coach' o 'libre')
+                const isBookedByUser = allBookings.some(b => b.slotId === slot.id && b.isOwn);
+                const remaining = slot.capacity - slot.booked;
+                const isFull = remaining <= 0;
+                const percent = Math.round((slot.booked / slot.capacity) * 100);
+                const isLibre = slot.type === 'libre';
+
+                // Rojo vibrante para Con Entrenador vs Pizarra Oscuro para Horario Libre
+                const badgeStyle = isLibre
+                    ? 'bg-slate-100 text-slate-800 border-slate-300'
+                    : 'bg-red-50 text-brand border-red-200';
+
+                const badgeIcon = isLibre ? 'unlock' : 'user-check';
+                const badgeText = isLibre ? 'Horario Libre · Sin Entrenador' : 'Entrenamiento Guiado · Con Entrenador';
+
+                let barColor = isLibre ? 'bg-slate-800' : 'bg-brand';
+                if (percent >= 80 && !isFull) barColor = 'bg-amber-500';
+                if (isFull) barColor = 'bg-red-800';
+
+                return `
+                    <div class="bg-white border ${isBookedByUser ? 'border-brand ring-2 ring-red-100' : 'border-slate-200'} rounded-2xl p-5 flex flex-col justify-between hover:border-red-300 shadow-sm transition-all">
+                        <div>
+                            <!-- Rango Horario y Etiqueta de Modalidad -->
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <span class="font-display text-2xl font-bold text-slate-900 tracking-wide">
+                                    ${slot.timeRange}
+                                </span>
+                                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 ${badgeStyle}">
+                                    <i data-lucide="${badgeIcon}" class="w-3.5 h-3.5 shrink-0"></i>
+                                    <span>${isLibre ? 'Sin Entrenador' : 'Con Entrenador'}</span>
+                                </span>
+                            </div>
+
+                            <!-- Descripción -->
+                            <p class="text-sm font-bold ${isLibre ? 'text-slate-800' : 'text-brand'} mb-1">
+                                ${badgeText}
+                            </p>
+                            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                                ${isLibre 
+                                    ? 'Acceso libre a sala de máquinas y pesas sin supervisión directa.' 
+                                    : 'Sesión planificada y supervisada por coach de ForzeTrainingCenter.'}
+                            </p>
+                        </div>
+
+                        <div>
+                            <!-- Barra de Cupos -->
+                            <div class="mb-4">
+                                <div class="flex items-center justify-between text-xs mb-1.5">
+                                    <span class="text-slate-500 font-medium">Cupos disponibles</span>
+                                    <span class="font-bold ${isFull ? 'text-brandDark' : 'text-slate-900'}">
+                                        ${slot.booked}/${slot.capacity} ocupados 
+                                        ${!isFull ? `<span class="${isLibre ? 'text-slate-700' : 'text-brand'}">(${remaining} libres)</span>` : ''}
+                                    </span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                                    <div class="h-full ${barColor} transition-all duration-300" style="width: ${percent}%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Botón de Acción -->
+                            ${isBookedByUser ? `
+                                <button onclick="openMyBookingsModal()" class="w-full py-3 px-4 rounded-xl bg-red-50 border border-brand text-brand font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-red-100 transition-colors cursor-pointer">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    Reservado ✓ (Gestionar)
+                                </button>
+                            ` : isFull ? `
+                                <button disabled class="w-full py-3 px-4 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-not-allowed">
+                                    <i data-lucide="lock" class="w-4 h-4"></i>
+                                    Cupos Agotados
+                                </button>
+                            ` : `
+                                <button onclick="openBookingModal('${slot.id}')" class="w-full py-3 px-4 rounded-xl ${isLibre ? 'bg-slate-900 hover:bg-slate-800' : 'bg-brand hover:bg-brandDark'} text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
+                                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                                    Reservar Hora
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Tarjeta de cierre del Sábado a las 16:00 hrs
+            if (dayInfo.isSaturday) {
+                html += `
+                    <div class="bg-red-50/60 border border-red-200 rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="inline-flex items-center gap-2 text-brand font-display text-2xl font-bold tracking-wide mb-2">
+                                <i data-lucide="door-closed" class="w-5 h-5"></i>
+                                <span>16:00 - 20:00</span>
+                            </div>
+                            <h3 class="text-base font-bold text-slate-900">Gimnasio Cerrado (Sábado)</h3>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                Los días sábado la atención finaliza a las 16:00 hrs. No hay horario libre vespertino.
+                            </p>
+                        </div>
+                        <div class="mt-5 pt-3 border-t border-red-200/70">
+                            <span class="block text-center py-2 px-3 rounded-xl bg-red-100 text-brand font-bold text-xs uppercase tracking-wider">
+                                Sin Atención
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            grid.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // --- 5. FLUJO DE RESERVA DEL CLIENTE ---
+        function openBookingModal(slotId) {
+            const slot = slotsData.find(s => s.id === slotId);
+            if (!slot || slot.type === 'colacion') return;
+
+            document.getElementById('modal-slot-id').value = slot.id;
+            const isLibre = slot.type === 'libre';
+
+            document.getElementById('modal-slot-info').innerHTML = `
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider ${isLibre ? 'text-slate-700' : 'text-brand'}">
+                            ${isLibre ? 'Horario Libre · Sin Entrenador' : 'Con Entrenador'}
+                        </span>
+                        <h4 class="font-display text-2xl font-bold text-slate-900 uppercase mt-0.5">
+                            ${slot.day} · ${slot.timeRange}
+                        </h4>
+                    </div>
+                    <div class="text-right">
+                        <span class="inline-block px-3 py-1 rounded-lg bg-white border border-red-200 text-brand text-xs font-bold">
+                            ${slot.capacity - slot.booked} cupos disp.
+                        </span>
+                    </div>
+                </div>
+            `;
+
+            const modal = document.getElementById('booking-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('member-name').focus(), 50);
+        }
+
+        function closeBookingModal() {
+            const modal = document.getElementById('booking-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('booking-form').reset();
+        }
+
+        function confirmBooking(event) {
+            event.preventDefault();
+            const slotId = document.getElementById('modal-slot-id').value;
+            const memberName = document.getElementById('member-name').value.trim();
+            const memberId = document.getElementById('member-id').value.trim();
+
+            if (!memberName) return;
+
+            const slot = slotsData.find(s => s.id === slotId);
+            if (!slot) return;
+
+            if (slot.booked >= slot.capacity) {
+                showToast('Este bloque acaba de completar sus cupos.', 'error');
+                closeBookingModal();
+                renderSlots();
+                return;
+            }
+
+            const booking = {
+                code: 'FTC-' + Math.floor(1000 + Math.random() * 9000),
+                slotId: slot.id,
+                day: slot.day,
+                timeRange: slot.timeRange,
+                type: slot.type,
+                memberName,
+                memberId: memberId || 'No especificado',
+                isOwn: true
+            };
+
+            allBookings.unshift(booking);
+            persistData();
+            syncSlotCountsFromBookings();
+
+            closeBookingModal();
+            renderSlots();
+            updateClientBadge();
+            showToast(`Hora reservada: ${slot.day} (${slot.timeRange}) para ${memberName}.`, 'success');
+        }
+
+        // --- 6. MIS RESERVAS (CLIENTE) ---
+        function updateClientBadge() {
+            const ownCount = allBookings.filter(b => b.isOwn).length;
+            document.getElementById('booking-badge').textContent = ownCount;
+        }
+
+        function openMyBookingsModal() {
+            renderMyBookings();
+            const modal = document.getElementById('my-bookings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeMyBookingsModal() {
+            const modal = document.getElementById('my-bookings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderMyBookings() {
+            const container = document.getElementById('my-bookings-container');
+            const ownBookings = allBookings.filter(b => b.isOwn);
+
+            if (ownBookings.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10">
+                        <div class="w-12 h-12 rounded-2xl bg-red-50 text-brand flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="calendar-off" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-slate-900 font-bold text-sm">No tienes turnos reservados</p>
+                        <p class="text-slate-500 text-xs mt-1">Selecciona un bloque horario en el calendario para agendar.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = ownBookings.map(b => {
+                const isLibre = b.type === 'libre';
+                return `
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                    ${b.code}
+                                </span>
+                                <span class="text-[11px] font-bold ${isLibre ? 'text-slate-700' : 'text-brand'}">
+                                    ${isLibre ? 'Horario Libre (Sin Entrenador)' : 'Con Entrenador'}
+                                </span>
+                            </div>
+                            <h4 class="font-display text-lg font-bold text-slate-900 uppercase">
+                                ${b.day} · ${b.timeRange}
+                            </h4>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Alumno: <span class="text-slate-800 font-semibold">${b.memberName}</span>
+                                ${b.memberId !== 'No especificado' ? ` · ${b.memberId}` : ''}
+                            </p>
+                        </div>
+                        <button onclick="deleteBookingByCode('${b.code}', false)" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-brand text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Anular
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function deleteBookingByCode(code, fromAdmin = false) {
+            const idx = allBookings.findIndex(b => b.code === code);
+            if (idx === -1) return;
+
+            const removed = allBookings[idx];
+            allBookings.splice(idx, 1);
+            persistData();
+            syncSlotCountsFromBookings();
+
+            updateClientBadge();
+            if (fromAdmin) {
+                renderAdminDashboard();
+            } else {
+                renderMyBookings();
+                renderSlots();
+            }
+
+            showToast(`Reserva ${removed.code} (${removed.memberName}) anulada. Cupo liberado.`, 'info');
+        }
+
+        // --- 7. PANEL DE ADMINISTRADOR: KPIS, FILTROS Y TABLA ---
+        function renderAdminDashboard() {
+            // 1. Calcular KPIs Globales
+            const totalCount = allBookings.length;
+            const coachCount = allBookings.filter(b => b.type === 'coach').length;
+            const libreCount = allBookings.filter(b => b.type === 'libre').length;
+
+            const totalCapacity = slotsData.reduce((acc, s) => acc + s.capacity, 0);
+            const occupancyRate = totalCapacity > 0 ? Math.round((totalCount / totalCapacity) * 100) : 0;
+
+            document.getElementById('kpi-total-bookings').textContent = totalCount;
+            document.getElementById('kpi-coach-bookings').textContent = coachCount;
+            document.getElementById('kpi-libre-bookings').textContent = libreCount;
+            document.getElementById('kpi-occupancy-rate').textContent = `${occupancyRate}%`;
+            document.getElementById('kpi-occupancy-detail').textContent = `${totalCount} de ${totalCapacity} cupos semanales`;
+
+            // 2. Aplicar Filtros
+            const searchQuery = document.getElementById('admin-search').value.trim().toLowerCase();
+            const filterDay = document.getElementById('admin-filter-day').value;
+            const filterType = document.getElementById('admin-filter-type').value;
+
+            const dayOrder = { 'Lunes': 1, 'Martes': 2, 'Miércoles': 3, 'Jueves': 4, 'Viernes': 5, 'Sábado': 6 };
+
+            const filtered = allBookings
+                .filter(b => {
+                    const matchesDay = filterDay === 'ALL' || b.day === filterDay;
+                    const matchesType = filterType === 'ALL' || b.type === filterType;
+                    const matchesSearch = !searchQuery ||
+                        b.memberName.toLowerCase().includes(searchQuery) ||
+                        b.memberId.toLowerCase().includes(searchQuery) ||
+                        b.code.toLowerCase().includes(searchQuery);
+                    return matchesDay && matchesType && matchesSearch;
+                })
+                .sort((a, b) => {
+                    if (dayOrder[a.day] !== dayOrder[b.day]) return dayOrder[a.day] - dayOrder[b.day];
+                    return a.timeRange.localeCompare(b.timeRange);
+                });
+
+            document.getElementById('admin-filtered-count').textContent = `${filtered.length} mostradas`;
+
+            // 3. Renderizar Tabla
+            const tbody = document.getElementById('admin-bookings-tbody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 px-4 text-center">
+                            <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2.5">
+                                <i data-lucide="search-x" class="w-5 h-5"></i>
+                            </div>
+                            <p class="text-slate-800 font-bold text-sm">No se encontraron reservas con estos filtros</p>
+                            <p class="text-slate-500 text-xs mt-1">Prueba cambiando el día, modalidad o término de búsqueda.</p>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(b => {
+                const isLibre = b.type === 'libre';
+                return `
+                    <tr class="hover:bg-red-50/30 transition-colors">
+                        <td class="py-3.5 px-5 font-mono text-xs font-bold text-slate-600">
+                            ${b.code}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="font-bold text-slate-900">${b.day}</span>
+                            <span class="block text-xs text-slate-500 font-medium">${b.timeRange} hrs</span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            ${isLibre
+                                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold">
+                                     <i data-lucide="unlock" class="w-3 h-3"></i> Horario Libre
+                                   </span>`
+                                : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-50 text-brand border border-red-200 text-xs font-bold">
+                                     <i data-lucide="user-check" class="w-3 h-3"></i> Con Entrenador
+                                   </span>`
+                            }
+                        </td>
+                        <td class="py-3.5 px-4 font-bold text-slate-900">
+                            ${b.memberName}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600 font-medium">
+                            ${b.memberId}
+                        </td>
+                        <td class="py-3.5 px-5 text-right">
+                            <button onclick="deleteBookingByCode('${b.code}', true)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-brand text-brand hover:text-white border border-red-200 hover:border-brand text-xs font-bold transition-all cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Eliminar</span>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- 8. AGENDAR MANUALMENTE DESDE ADMINISTRADOR ---
+        function openAdminAddModal() {
+            populateAdminTimeSlots();
+            const modal = document.getElementById('admin-add-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAdminAddModal() {
+            const modal = document.getElementById('admin-add-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('admin-add-name').value = '';
+            document.getElementById('admin-add-id').value = '';
+        }
+
+        function populateAdminTimeSlots() {
+            const day = document.getElementById('admin-add-day').value;
+            const slotSelect = document.getElementById('admin-add-slot');
+            const availableForDay = slotsData.filter(s => s.day === day && s.type !== 'colacion');
+
+            slotSelect.innerHTML = availableForDay.map(s => {
+                const rem = s.capacity - s.booked;
+                const labelType = s.type === 'libre' ? 'Libre' : 'Con Entrenador';
+                return `<option value="${s.id}" ${rem <= 0 ? 'disabled' : ''}>${s.timeRange} (${labelType} · ${rem} disp.)</option>`;
+            }).join('');
+        }
+
+        function confirmAdminAddBooking(event) {
+            event.preventDefault();
+            const slotId = document.getElementById('admin-add-slot').value;
+            const memberName = document.getElementById('admin-add-name').value.trim();
+            const memberId = document.getElementById('admin-add-id').value.trim();
+
+            const slot = slotsData.find(s => s.id === slotId);
+            if (!slot || !memberName) return;
+
+            if (slot.booked >= slot.capacity) {
+                showToast('El horario seleccionado ya no tiene cupos disponibles.', 'error');
+                return;
+            }
+
+            const newBooking = {
+                code: 'FTC-' + Math.floor(1000 + Math.random() * 9000),
+                slotId: slot.id,
+                day: slot.day,
+                timeRange: slot.timeRange,
+                type: slot.type,
+                memberName,
+                memberId: memberId || 'Registrado en Recepción',
+                isOwn: false
+            };
+
+            allBookings.unshift(newBooking);
+            persistData();
+            syncSlotCountsFromBookings();
+
+            closeAdminAddModal();
+            renderAdminDashboard();
+            showToast(`Alumno ${memberName} agendado en ${slot.day} (${slot.timeRange}).`, 'success');
+        }
+
+        // --- 9. NOTIFICACIONES TOAST ---
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: { border: 'border-brand', icon: 'check-circle-2', color: 'text-brand' },
+                error: { border: 'border-red-700', icon: 'alert-circle', color: 'text-red-700' },
+                info: { border: 'border-slate-300', icon: 'info', color: 'text-slate-700' }
+            }[type];
+
+            toast.className = `pointer-events-auto flex items-center gap-3 bg-white border ${styles.border} text-slate-900 px-4 py-3 rounded-2xl shadow-xl max-w-sm transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i data-lucide="${styles.icon}" class="w-5 h-5 ${styles.color} shrink-0"></i>
+                <p class="text-xs font-semibold leading-snug">${msg}</p>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Cerrar modales al hacer clic fuera
+        window.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('booking-modal')) closeBookingModal();
+            if (e.target === document.getElementById('my-bookings-modal')) closeMyBookingsModal();
+            if (e.target === document.getElementById('admin-login-modal')) closeAdminLoginModal();
+            if (e.target === document.getElementById('admin-add-modal')) closeAdminAddModal();
+        });
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
